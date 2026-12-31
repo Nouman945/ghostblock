@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Ghostblock",
-  "version": "1.2.2",
+  "version": "1.5.0",
   "description": "Blocks the ads you can't see: invisible click catchers, hidden frames, link hijacks and popunders. Per tab, on demand.",
   "permissions": [
     "storage",
     "declarativeNetRequest",
     "tabs",
-    "scripting"
+    "scripting",
+    "webRequest",
+    "downloads"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -32,13 +34,19 @@
     },
     {
       "matches": ["<all_urls>"],
-      "js": ["src/content.js"],
+      "js": ["src/content.js", "src/download.js"],
       "run_at": "document_start",
       "world": "ISOLATED",
       "all_frames": true,
       "match_about_blank": true
     }
   ],
+  "commands": {
+    "toggle-tab": {
+      "suggested_key": { "default": "Alt+Shift+G" },
+      "description": "Turn protection on or off for the current tab"
+    }
+  },
   "action": {
     "default_title": "Ghostblock",
     "default_popup": "popup/popup.html",

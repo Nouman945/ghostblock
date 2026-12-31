@@ -73,9 +73,21 @@
         "monetag.com",
         "zeusadx.com",
         "fizzledesire.com",
+        "bookersclar.com",
+        "mayhemsrewind.com",
         "acoupfoughty.com",
         "pubinstancesglorious.com",
-        "histats.com"
+        "histats.com",
+        "nresystems.com",
+        "bittenjuxtaposition.com",
+        "show-creative1.com",
+        "storageimagedisplay.com",
+        "todsquia.com",
+        "yamaexchange.com",
+        "usrpubtrck.com",
+        "s8ey.com",
+        "m1rs.com",
+        "frs2c.com"
       ],
       "resourceTypes": [
         "script",
@@ -160,7 +172,36 @@
     "priority": 1,
     "action": { "type": "block" },
     "condition": {
-      "regexFilter": "^https?://[^/]+/[0-9a-f]{32}/invoke\\.js",
+      "regexFilter": "/[0-9a-f]{32}/invoke\\.js",
+      "resourceTypes": ["script"]
+    }
+  },
+  {
+    "id": 10,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "regexFilter": "^https?://[a-z]{2}\\.[a-z]+\\.[a-z]+/[A-Za-z0-9]{10,24}/[0-9]{5,7}$",
+      "resourceTypes": ["script"]
+    }
+  },
+  {
+    "id": 11,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "regexFilter": "//[^/]+/[0-9]{1,2}/[0-9a-f]{32}(\\?|$)",
+      "domainType": "thirdParty",
+      "resourceTypes": ["script", "xmlhttprequest"]
+    }
+  },
+  {
+    "id": 12,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "/1clkn/",
+      "domainType": "thirdParty",
       "resourceTypes": ["script"]
     }
   }

@@ -76,6 +76,7 @@
       .row:last-of-type { border-bottom: 0; }
       .row .txt { flex: 1; min-width: 0; }
       .row .txt span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+      .row .txt span b { font-weight: 600; }
       .row.disabled { opacity: 0.45; pointer-events: none; }
 
       input[type="checkbox"] {
@@ -148,6 +149,27 @@
         word-break: break-all;
       }
       .empty { color: var(--muted); font-size: 12px; padding: 4px 0; }
+
+      #streams { display: none; }
+      #streams.show { display: block; }
+      .stream { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+      .stream:last-child { border-bottom: 0; }
+      .stream .txt { flex: 1; min-width: 0; }
+      .stream .txt b { display: block; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .stream .txt span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .stream button, #dl button { width: auto; margin: 0; padding: 5px 10px; font-size: 12px; border-radius: 7px; flex: 0 0 auto; }
+      .stream select { flex: 0 0 auto; font: inherit; font-size: 12px; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 4px 4px; cursor: pointer; }
+      button:disabled, select:disabled { opacity: 0.5; cursor: default; }
+      button:disabled:hover { background: var(--card); border-color: var(--line); }
+      #dl { display: none; margin-top: 8px; padding: 9px 11px; background: var(--card); border: 1px solid var(--line); border-radius: 9px; }
+      #dl.show { display: block; }
+      #dl .head { display: flex; align-items: center; gap: 8px; }
+      #dl .head .txt { flex: 1; min-width: 0; font-size: 12px; }
+      #dl .head .txt b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #dl .head .txt span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+      #dl .bar { height: 5px; margin-top: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
+      #dl .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+      #dl.err .txt span { color: var(--accent); }
     </style>
   </head>
   <body>
@@ -166,8 +188,12 @@
     </div>
 
     <div class="row" id="enabledRow">
-      <div class="txt">Protect this tab<span>Ghostblock only runs on tabs you turn it on</span></div>
+      <div class="txt">Protect this tab<span id="enabledHint">Ghostblock only runs on tabs you turn it on</span></div>
       <input type="checkbox" id="enabled" />
+    </div>
+    <div class="row" id="alwaysRow">
+      <div class="txt">Always protect this site<span>Every tab on <b id="siteName">this site</b>, across its domain changes</span></div>
+      <input type="checkbox" id="always" />
     </div>
     <div class="row">
       <div class="txt">On-page button<span>Floating toggle, bottom right</span></div>
@@ -179,6 +205,18 @@
     </div>
 
     <button id="rescan">Rescan page</button>
+
+    <div id="streams">
+      <h2>Streams on this page</h2>
+      <div id="streamList"></div>
+      <div id="dl">
+        <div class="head">
+          <div class="txt"><b id="dlName"></b><span id="dlStatus"></span></div>
+          <button id="dlCancel">Cancel</button>
+        </div>
+        <div class="bar"><i id="dlBar"></i></div>
+      </div>
+    </div>
 
     <h2>Recent activity</h2>
     <div id="list"><div class="empty">Nothing blocked yet.</div></div>

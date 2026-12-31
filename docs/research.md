@@ -18,6 +18,80 @@ Analyzed 2026-07-24. The frame chain is `123movies9.pro` → `123movies9.bar/emb
 
 `cloudnestra.com` is blocked at `/asdf.js` only, not domain-wide, because the same host serves the player. `cloudorchestranova.com` is not blocked at all for the same reason.
 
+### Revisited 2026-09-15
+
+The site is now `123movies9.beer`, having passed through `.baby` in between, and `.pro` redirects there through a bot check. The embed host is still `123movies9.bar`. Both ad SDK hosts rotated as predicted, and the zone ids stayed put:
+
+| July | September |
+|---|---|
+| `ub.fizzledesire.com/<random>/120183` | `rr.mayhemsrewind.com/rYgM2t83UpbSiV7/120183` |
+| (absent) | `ty.bookersclar.com/sNDyVIRTVyVUVAAd/153422` |
+
+The `120183` script is the popunder SDK described above (`@@other-clicks-click-c` / `-n` relay, same code). The `153422` script is the creative-layer variant first seen on gokutv (`lb.acoupfoughty.com`): three `position: fixed` tiers at the top of the z-index range and a 28px round close button. Every existing hook covers both.
+
+Two changes came out of this:
+
+- **Rule 10** blocks scripts by the SDK URL shape instead of the host: a two-letter subdomain, a 10-24 char random path segment, a 5-7 digit zone id, nothing after. That matched all four hosts seen so far and none of the site's own scripts, jsDelivr, or Cloudflare Insights.
+- **Site rules.** Per-tab protection had to be re-flipped on every visit, and the tab id was also lost on each domain hop. The popup's *Always protect this site* rule keys on the label before the TLD (`123movies9`), so it survives the hops.
+
+The embed page now ships `disable-devtool.js` from its own `/assets/` path rather than unpkg. Rule 8 is a substring match, so it still catches it.
+
+**The player chain was rebuilt** and no longer goes through `cloudnestra.com/rcp`. It is now `123movies9.bar/embed/movie/<imdb>` → `vs_src.php` (JSON with a signed `vs=` token) → `cloudorchestranova.com/embed/movie/<imdb>?vs=` → a nested `/embed/player/movie/<imdb>?vs=` frame running hls.js 1.5.17. Stream sources come from `data.vidsrcme.ru/api.php?...&stream_urls` in an encrypted envelope decoded by `vsdec.js`. The playlist itself is a plain HLS fetch over XHR from the player frame, which is what the download feature watches for; nothing in the chain needs decoding on our side.
+
+The playlist host (`quixoticrookery.site` today) wants an IP-bound JWT from its `/generate.php`, appended as `?token=` to the master URL; the master then returns variant URLs with the token already stamped in, and segment URLs are plain paths under `/content/`. The webRequest observer sees the tokened master URL, so the downloader inherits the token for free. The host answers `Access-Control-Allow-Origin: *`, which is why the downloader fetches without credentials: Chrome refuses a credentialed response under a wildcard origin, and the first live run failed on exactly that. The test movie was 1345 plain TS segments, unencrypted, 112 minutes, 1920x1028 top variant at 5.5 Mbps.
+
+Throughput, measured with curl from the same machine: one segment on a fresh connection runs about 1 MB/s (slow start), a warmed connection about 4 MB/s sequential, and one HTTP/2 connection tops out near 6 MB/s whether 16 or 32 streams share it. Thirty-two separate connections reached 22 MB/s, so the cap is per connection. Chrome opens one HTTP/2 connection per origin from a frame, and the obvious way around that, fetching from an extension page too, is blocked: a request carrying `Origin: chrome-extension://…` gets a 403 from this CDN. So the downloader stays in the player frame with 16 streams in flight, which is the most that connection will give.
+
+The first full run parked at 99%: a handful of tail segments were in flight and never completed or errored. A stalled HTTP/2 stream is silent, so a fetch with no timeout waits forever. Each segment attempt is now read chunk by chunk and abandoned after 20 s without data, with five attempts and growing backoff, and the popup shows the segment count and retries so a stall reads as one.
+
+The second run parked at 99% too, with the watchdog in place, which ruled out a hung fetch. Two defects were in the tail path instead. The background handler for progress messages read state and then wrote it, and sixteen workers report within milliseconds of the terminal "saving" message at the end, so a late 99% could land last and hide whatever came after. And the file was built as one in-memory blob: Chrome's blob storage has a quota derived from RAM and disk, a blob that exceeds it goes silently broken, and the save then fails with nothing to show. State updates are now serialised per tab with progress ignored after a terminal state, segments stream into a file in the frame origin's private file system (disk-backed, outside the blob quota, cleaned up after the copy), a download-manager refusal is shown with its reason, and opening the popup pings the frame so a frame that navigated or crashed mid-download reads as an error.
+
+### Hardening pass, 2026-12-31
+
+No site changed here. The extension was run in headless Chromium against local fixtures (a ten-frame always-on page, planted decoys, a two-variant HLS stream), first as it stood and then after each fix. Thirteen of the checks failed on the old code.
+
+**Rule 9 took every network rule down with it.** `^https?://[^/]+/[0-9a-f]{32}/invoke\.js` compiles past Chrome's 2KB regex limit, and `updateSessionRules` rejects the whole batch when one rule is bad. So no network rule was ever installed, and the rejection also escaped `setProtected`: the popup's switch never got its answer, which is why its reload sometimes did not fire, and a frame saying hello on an always-on site got no answer and stayed dormant. The regex is now `/[0-9a-f]{32}/invoke\.js`, which compiles. Rules are also checked with `isRegexSupported` before use, and a failed rule update no longer blocks the tab from turning on.
+
+**Frames raced each other on always-on sites.** Ten frames say hello within a few ms, each read the protected list before the first write landed, and each tried to install the same rule ids. The losers threw and never answered. With rule 9 fixed and nothing else, tabs on the fixture still came up with anywhere from zero to eight of ten frames protected. Every read-change-write in the background now runs through one queue per key.
+
+**The worker forgot things when it slept.** Block counts lived in a `Map`, so the badge and the popup dropped to zero after 30 idle seconds. The download id lived in another, so a save that finished after a nap stayed on "Saving" and its part file was never released. Both are in session storage now. The stream observer also waits for the protected-tab list to load before deciding a request is not interesting.
+
+**`onbeforeunload` was dead on every tab.** The popunder guard replaced it at `document_start` and the stand-down never put it back, so "unsaved changes" prompts were broken on sites the user never protected.
+
+**The page could switch the blocker off.** `dispatchEvent(new CustomEvent('__gb_cfg', {detail: {enabled: false}}))` from any page script restored every hook, and `__gb_hit` could forge the count. The two scripts now agree on a random event name before page scripts run. The main-world side keeps its own references to `dispatchEvent`, `CustomEvent` and `Reflect.apply`, so patching those later shows the page nothing.
+
+**Three popunder routes were open.** `window.open()` and `window.open('')` passed the same-site test because an empty URL resolves to the page itself, and the caller then sets `location` on the blank window. `a.dispatchEvent(new MouseEvent('click'))` navigates like `a.click()` without touching the patched method. And `iframe.contentDocument.defaultView.open` reached a clean realm past the `contentWindow` hook. All three are closed.
+
+**Safe hosts matched on the raw string.** An ad frame with `?ref=hcaptcha.com` in its URL read as safe. The list is matched against the parsed host and path now.
+
+**The sweep ran on every animation frame.** One inline style change anywhere re-scanned the whole document, so a player restyling its progress bar cost a full pass sixty times a second. A mutation now re-checks only the subtree it touched, with one full pass 300 ms later for frames that needed layout first. On a 3000-row fixture with one animated bar, script time over four seconds went from about 170 ms to about 40 ms.
+
+Smaller ones: a reload did not reset the count or the stream list (Chrome leaves `url` out of `onUpdated` on a reload, so the reset now keys on the top frame's hello); the badge never showed `on`; two tabs on the same player host could delete each other's part file (parts are held with a Web Lock now); and toggling debug mode reloaded tabs that were not protected.
+
+**Left alone: the first click after a peel.** In the fixture, a click that peels an overlay moves focus to the button underneath but does not click it. Chrome sends `mousedown` to the overlay it already hit-tested and `mouseup` to the button, and `click` goes to their nearest common parent. A player whose wrapper holds the click handler still gets it, which matches what the September run saw. Replaying the click is what caused the double-click fullscreen toggle before, so nothing changed here.
+
+## lunastream.click
+
+Tested live on 2027-01-01 in headless Chromium, same ten clicks with protection off and on. Frame chain on a watch page: `lunastream.click` → `vidbox.top/player.php` → `vidsrc.sh/embed` → `stellarconductornexus.com/embed` (the vidsrc player again, under a new host).
+
+Off, ten clicks opened seven ad tabs (a betting site, `s8ey.com`, `bulkbay.org`) and once sent the tab itself to `m1rs.com`. Six clicks on Play opened five more and the video never started. With the extension as it stood, the watch page was already clean but the homepage was not, and three things came out of it.
+
+**One ad network, a new host every load.** Loader scripts came from `aarems.org`, `bancadeltempoidea.org`, `mamshirt.com`, `boroka.org`, then on the next load `tagivi.com`, `tatem.org`, `createlouisville.org`. These read like parked or borrowed domains and none repeats for long. The path does: `/<one or two digits>/<32 hex>`, for the scripts and for their XHRs. **Rule 11** blocks that shape for third-party scripts and XHR. With it the homepage loads with no interstitial, no banner and nothing to click. The `^https?://[^/]+` anchor would not compile here either; `//[^/]+/` does. Rule 12 covers the second SDK's loader, `todsquia.com/1clkn/129919`, the same popunder code as zone `120183` with a new path.
+
+**A fake captcha in a frame the script writes itself.** The interstitial is an `<iframe>` with no `src`, appended to `<html>` rather than `<body>`, `position: fixed`, `z-index: 2147482647`, filled by `document.write` with a "confirm you are not a robot" box. It is same-origin and 500x520, so the old code read it as a player and left it alone. A frame with no source, pinned at the top of the z range, is now `injected overlay frame`, and a fixed sibling at the same z-index (its close button) goes with it. Chat widgets are built the same way, so the common ones are exempted by id, name, class or title. Checked live with rules 11 and 12 removed: the frame is hidden on its own.
+
+**When the popup is blocked, the tab goes instead.** With the frame's link click blocked, the ad script fell back to `top.location = <ad>`. That cannot be patched, `location` is unforgeable. The Navigation API can see it though: the `navigate` event fired on the top window with `userInitiated: false` and `cancelable: true`, and `preventDefault()` stops it. The guard cancels a push or replace navigation of the top page that is not user initiated, goes cross-site, and is not the link the user just pressed. The same site name on another TLD passes, since that is these sites hopping domains. A notice names the host and offers **Go anyway**. The event only fires when the source of the navigation is same-origin with the page, so a cross-origin frame can still send the tab away.
+
+With all three, the same ten clicks open nothing, and the first click on Play starts the video.
+
+**The downloader saw nothing on this player**, for three reasons.
+
+- The playlist is `learncodingfromscratch.online/plp/<token>?token=<jwt>`, served as `text/plain`. No `.m3u8`, no `mpegurl`, so the `webRequest` observer had nothing to match. The page hooks now look at the body of text XHRs and `Response.text()` results, and report any that start with `#EXTM3U`.
+- The master's three variants are listed as bare paths, and the player adds the master's `?token=` when it fetches them. Fetched as written they return 401. The downloader now retries a 401 or 403 with the parent's query, for variants, keys and segments, and no longer burns five attempts on an answer that will not change.
+- Segments are named `.jpg` and are a real 139 KB JPEG followed by 866 clean TS packets. The stream starts at the first offset where 188-byte packets run to the end of the file, and everything before it is dropped.
+
+After that the popup lists one stream with 1080p / 720p / 360p. A live run pulled 68 of 1699 segments in a few seconds with no retries before it was cancelled. A full file from this host has not been played back yet.
+
 ## How the ads keep coming back
 
 Five separate persistence mechanisms, which is why a one-shot cleanup never holds.
@@ -130,6 +204,6 @@ On **gokutv.net/movies/con-city/**, all four decoys were neutralized and both pr
 
 Nothing else on the page was marked, so zero false positives.
 
-**123movies9.pro was not verified.** It is sitting in the allowlist from an on-page-button click made while setting up an earlier test, so the content script is inert there. Clearing it needs `chrome.storage`, which page scripts cannot reach. Fix it in one click: open the popup on that site and turn **Allow this site** off.
+**123movies9 was verified on 2026-09-15** at the classifier level only: the movie page top frame carries one player iframe (`123movies9.bar/embed/movie/<imdb>`, 939x529) and no overlays. The ShareThis sidebar (`#st-2`, `position: fixed`, z 94034) is the only high-z element and it has visible content, so nothing is flagged. The site's TLD hopping is why per-tab protection was replaced with a site rule for it.
 
 Note the coordinate trap when driving the on-page button with automation: the click space and the page's CSS pixel space differ by the device pixel ratio.

@@ -1,12 +1,25 @@
 (() => {
-  const cfg = { enabled: true, debug: false, button: true };
+  // Dormant until the background says this tab is protected.
+  const cfg = { enabled: false, debug: false, button: true };
   const hits = [];
   let blockedCount = 0;
   let pending = 0;
 
+  // Private channel to main-world.js, named before any page script runs.
+  // Either script can load first. Offering twice would leak the name.
+  const channel = '__gb_' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('');
+  let linked = false;
+  const offer = () => {
+    if (!linked) dispatchEvent(new CustomEvent('__gb_link', { detail: channel }));
+  };
+  addEventListener('__gb_linked', () => (linked = true), { once: true });
+  addEventListener('__gb_ready', offer, { once: true });
+  offer();
+
   const SKIP_TAGS = new Set(['HTML', 'BODY', 'HEAD', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT']);
 
-  // Third parties that legitimately load invisible or zero-size frames.
+  // Third parties that legitimately load invisible or zero-size frames, as a
+  // host with an optional path prefix.
   const SAFE_HOSTS = [
     'google.com/recaptcha',
     'gstatic.com/recaptcha',
@@ -30,7 +43,14 @@
   const PLAYER_MIN_W = 400;
   const PLAYER_MIN_H = 225;
 
-  const baseDomain = (h) => h.split('.').slice(-2).join('.');
+  // foo.co.uk and bar.co.uk are different sites: keep three labels when the
+  // second to last is a registry label under a country code.
+  const SECOND_LEVEL = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac']);
+  const baseDomain = (host) => {
+    const p = host.split('.');
+    const n = p.length >= 3 && p[p.length - 1].length === 2 && SECOND_LEVEL.has(p[p.length - 2]) ? 3 : 2;
+    return p.slice(-n).join('.');
+  };
 
   const isThirdParty = (url) => {
     try {
@@ -42,7 +62,21 @@
     }
   };
 
-  const isSafeHost = (url) => SAFE_HOSTS.some((h) => String(url).includes(h));
+  // Matched on the parsed host, never the raw string: an ad frame can put
+  // "hcaptcha.com" in its own query.
+  const SAFE = SAFE_HOSTS.map((h) => {
+    const i = h.indexOf('/');
+    return i < 0 ? { host: h, path: '/' } : { host: h.slice(0, i), path: h.slice(i) };
+  });
+
+  const isSafeHost = (url) => {
+    try {
+      const u = new URL(url, location.href);
+      return SAFE.some((s) => (u.hostname === s.host || u.hostname.endsWith('.' + s.host)) && u.pathname.startsWith(s.path));
+    } catch {
+      return false;
+    }
+  };
 
   const transparentBg = (color) => {
     if (!color || color === 'transparent') return true;
@@ -67,6 +101,26 @@
     return true;
   }
 
+  // An interstitial is a frame the ad script writes itself, so it has no src,
+  // pinned over the page at the top of the z range. Chat widgets look alike.
+  const OVERLAY_FRAME = 'injected overlay frame';
+  const WIDGET = /intercom|zendesk|tawk|crisp|drift|hubspot|livechat|freshchat|olark|tidio/i;
+
+  function isOverlayFrame(el, cs, r) {
+    const src = el.getAttribute('src');
+    if (src && src !== 'about:blank' && !src.startsWith('javascript:')) return false;
+    if ((parseInt(cs.zIndex, 10) || 0) < 1000000 || r.width * r.height < 10000) return false;
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    return !WIDGET.test([el.id, el.name, el.getAttribute('class'), el.title].join(' '));
+  }
+
+  // Its close button is a sibling pinned at the same z-index.
+  function besideOverlayFrame(el, cs) {
+    const p = el.parentElement;
+    const f = p && p.querySelector(':scope > iframe[data-gb="' + OVERLAY_FRAME + '"]');
+    return !!f && getComputedStyle(f).zIndex === cs.zIndex;
+  }
+
   const VISIBLE_CONTENT = 'img, svg, video, canvas, picture, iframe, embed, object';
 
   // A full-bleed backdrop <img> has no descendants and no text, so the element
@@ -82,10 +136,20 @@
     // Ad injectors use plain div/a/iframe/ins, so a hyphenated tag is another
     // extension's UI. Grammarly parks a card at 2147483646.
     if (tag.includes('-')) return null;
-    if (wrapsPlayer(el)) return null;
 
     const cs = getComputedStyle(el);
+    const pos = cs.position;
+    // Every rule past the frame rules needs an out-of-flow box. Checked before
+    // anything that measures, since most candidates stop here.
+    if (!FRAME_TAGS.has(tag) && pos !== 'fixed' && pos !== 'absolute') return null;
+
     const r = el.getBoundingClientRect();
+    if (pos === 'fixed') {
+      if (tag === 'IFRAME' && isOverlayFrame(el, cs, r)) return OVERLAY_FRAME;
+      if (!FRAME_TAGS.has(tag) && besideOverlayFrame(el, cs)) return 'overlay control';
+    }
+    if (wrapsPlayer(el)) return null;
+
     const vw = innerWidth || 1;
     const vh = innerHeight || 1;
 
@@ -102,9 +166,6 @@
       if (r.bottom < -100 || r.right < -100 || r.top > vh + 2000 || r.left > vw + 500) return 'off-screen third-party frame';
       return null;
     }
-
-    const pos = cs.position;
-    if (pos !== 'fixed' && pos !== 'absolute') return null;
 
     // Cannot receive a click, so cannot be catching one. This is the closed-modal
     // pattern. opacity:0 alone still takes clicks and stays a threat.
@@ -152,7 +213,7 @@
     }
 
     blockedCount++;
-    hits.push({ reason, tag: el.tagName.toLowerCase(), id: el.id || '', cls: (el.className || '').toString().slice(0, 80) });
+    hits.push({ reason, tag: el.tagName.toLowerCase(), id: el.id || '', cls: (el.getAttribute('class') || '').slice(0, 80) });
     paintButton();
     report();
   }
@@ -198,33 +259,62 @@
     try {
       reason = classify(el, mature);
     } catch {}
-    if (reason) neutralize(el, reason);
+    if (!reason) return;
+    neutralize(el, reason);
+    // Siblings were judged before the frame was known, so they go again.
+    if (reason === OVERLAY_FRAME && el.parentElement) {
+      for (const sib of el.parentElement.children) {
+        checks.delete(sib);
+        inspect(sib);
+      }
+    }
   }
 
   function sweep(root) {
     if (!cfg.enabled) return;
     const nodes = root.querySelectorAll ? root.querySelectorAll(CANDIDATES) : [];
     for (const el of nodes) inspect(el);
-    if (root instanceof Element) inspect(root);
+    if (root instanceof Element && root.matches(CANDIDATES)) inspect(root);
   }
 
-  function schedule() {
-    if (pending) return;
-    pending = requestAnimationFrame(() => {
-      pending = 0;
-      sweep(document);
-    });
+  // A mutation re-checks only the subtree it touched. A progress bar restyled
+  // every frame would otherwise re-scan the document sixty times a second.
+  const DIRTY_MAX = 64;
+  const dirty = new Set();
+  let settleTimer = 0;
+
+  function schedule(root) {
+    dirty.add(root);
+    if (!pending) {
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        const roots = dirty.size > DIRTY_MAX ? [document] : [...dirty];
+        dirty.clear();
+        for (const r of roots) if (r === document || r.isConnected) sweep(r);
+      });
+    }
+    // Frame rules need a second look once layout has settled, and a class
+    // flip can restyle elements outside the subtree, so one full pass follows.
+    if (!settleTimer) {
+      settleTimer = setTimeout(() => {
+        settleTimer = 0;
+        sweep(document);
+      }, 300);
+    }
   }
 
   const observer = new MutationObserver((records) => {
     if (!cfg.enabled) return;
-    let dirty = false;
     for (const rec of records) {
-      // A restyled element is a new decision, so it gets its check budget back.
-      if (rec.type === 'attributes' && rec.target instanceof Element) checks.delete(rec.target);
-      if (rec.type === 'attributes' || rec.addedNodes.length) dirty = true;
+      if (rec.type === 'attributes') {
+        if (!(rec.target instanceof Element)) continue;
+        // A restyled element is a new decision, so it gets its check budget back.
+        checks.delete(rec.target);
+        schedule(rec.target);
+      } else {
+        for (const n of rec.addedNodes) if (n instanceof Element) schedule(n);
+      }
     }
-    if (dirty) schedule();
   });
 
   // Peel ad layers from under the pointer so the click lands on what is beneath.
@@ -300,12 +390,69 @@
     true
   );
 
-  addEventListener('__gb_hit', (e) => {
-    const d = e.detail || {};
+  // main-world.js blocks from document_start, before the tab check answers.
+  // What it caught in that gap is held, then counted or dropped.
+  let early = [];
+
+  const HIT_NAMES = { popup: 'popup blocked', redirect: 'redirect blocked' };
+
+  function onHit(d) {
+    // Not a block: main-world.js saw a playlist the network observer missed.
+    if (d.kind === 'playlist') {
+      try {
+        const p = chrome.runtime.sendMessage({ type: 'playlist', url: String(d.detail) });
+        if (p && p.catch) p.catch(() => {});
+      } catch {}
+      return;
+    }
     blockedCount++;
-    hits.push({ reason: d.kind === 'popup' ? 'popup blocked' : d.kind, tag: 'window', id: '', cls: String(d.detail).slice(0, 120) });
+    hits.push({ reason: HIT_NAMES[d.kind] || String(d.kind), tag: 'window', id: '', cls: String(d.detail).slice(0, 120) });
     paintButton();
     report();
+    if (d.kind === 'redirect') showNotice(String(d.detail));
+  }
+
+  // A stopped redirect might be one the user wanted, so it is never silent.
+  let notice = null;
+
+  function showNotice(url) {
+    let host = '';
+    try {
+      host = new URL(url).hostname;
+    } catch {}
+    if (!notice) {
+      const el = document.createElement('div');
+      el.setAttribute('data-gb-ui', '1');
+      el.style.cssText = 'all:initial;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483647;';
+      const root = el.attachShadow({ mode: 'closed' });
+      root.innerHTML =
+        '<style>' +
+        'div{font:500 13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;' +
+        'display:flex;align-items:center;gap:12px;padding:9px 10px 9px 14px;max-width:min(520px,90vw);' +
+        'border-radius:11px;border:1px solid rgba(255,255,255,.13);color:#f6f8fc;' +
+        'background:linear-gradient(180deg,#242c3d,#0e121b);box-shadow:0 6px 24px rgba(0,0,0,.45)}' +
+        'span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+        'button{font:inherit;font-weight:600;flex:0 0 auto;padding:5px 10px;border-radius:7px;cursor:pointer;' +
+        'color:#f6f8fc;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}' +
+        'button:hover{background:rgba(255,71,87,.25);border-color:#ff4757}' +
+        '</style><div><span></span><button>Go anyway</button></div>';
+      notice = { el, text: root.querySelector('span'), url: '', timer: 0 };
+      root.querySelector('button').addEventListener('click', () => {
+        dispatchEvent(new CustomEvent(channel + ':allow', { detail: notice.url }));
+        location.href = notice.url;
+      });
+    }
+    notice.url = url;
+    notice.text.textContent = 'Ghostblock stopped a redirect to ' + host;
+    document.documentElement.appendChild(notice.el);
+    clearTimeout(notice.timer);
+    notice.timer = setTimeout(() => notice.el.remove(), 9000);
+  }
+
+  addEventListener(channel + ':hit', (e) => {
+    const d = e.detail || {};
+    if (early) early.push(d);
+    else if (cfg.enabled) onHit(d);
   });
 
   let btn = null;
@@ -390,8 +537,11 @@
     cfg.enabled = active;
     cfg.debug = s.debug;
     cfg.button = s.button;
-    dispatchEvent(new CustomEvent('__gb_cfg', { detail: { enabled: cfg.enabled } }));
+    dispatchEvent(new CustomEvent(channel + ':cfg', { detail: { enabled: cfg.enabled } }));
+    const held = early;
+    early = null;
     if (cfg.enabled) {
+      held.forEach(onHit);
       start();
       mountUi();
     }
