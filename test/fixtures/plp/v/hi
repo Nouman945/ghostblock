@@ -1,0 +1,15 @@
+#EXTM3U
+#EXT-X-TARGETDURATION:6
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MEDIA-SEQUENCE:1
+#EXTINF:5.005,
+/staticp/hi0.jpg
+#EXTINF:5.005,
+/staticp/hi1.jpg
+#EXTINF:5.005,
+/staticp/hi2.jpg
+#EXTINF:5.005,
+/staticp/hi3.jpg
+#EXTINF:5.005,
+/staticp/hi4.jpg
+#EXT-X-ENDLIST

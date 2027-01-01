@@ -1,0 +1,7 @@
+<!doctype html><title>Redirect</title><body style="margin:0">
+<button id="js" style="position:absolute;left:20px;top:20px;width:160px;height:50px" onclick="location.href='http://ads.test:8931/blank.html?js'">js redirect</button>
+<button id="hop" style="position:absolute;left:220px;top:20px;width:160px;height:50px" onclick="location.href='http://site.hop:8931/blank.html?hop'">tld hop</button>
+<a id="link" href="http://ads.test:8931/blank.html?link" style="position:absolute;left:420px;top:20px;width:160px;height:50px;background:#ccc">real link</a>
+<button id="same" style="position:absolute;left:620px;top:20px;width:160px;height:50px" onclick="location.href='/blank.html?same'">same site</button>
+<script>if (location.search === '?timer') setTimeout(() => location.replace('http://ads.test:8931/blank.html?timer'), 1200);</script>
+</body>

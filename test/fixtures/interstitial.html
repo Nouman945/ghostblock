@@ -1,0 +1,15 @@
+<!doctype html><title>Interstitial</title><body><h1>page</h1><p>content</p>
+<iframe id="low" style="position:fixed;left:0;top:300px;width:300px;height:200px;z-index:100"></iframe>
+<iframe id="intercom-messenger-frame" style="position:fixed;right:0;bottom:0;width:400px;height:300px;z-index:2147483001"></iframe>
+<script>
+setTimeout(() => {
+  const f = document.createElement('iframe'); f.id = 'container-abc';
+  f.style.cssText = 'position:fixed;left:400px;top:100px;width:500px;height:520px;z-index:2147482647;border:0';
+  document.documentElement.appendChild(f);
+  f.contentDocument.write('<body style="background:#fff"><h2>CONFIRM YOU ARE NOT A ROBOT</h2><a href="http://ads.test:8931/blank.html?cap" target="_blank">I am not a robot</a></body>');
+  f.contentDocument.close();
+  const x = document.createElement('div'); x.id = 'closex'; x.textContent = 'x';
+  x.style.cssText = 'position:fixed;right:10px;top:10px;width:53px;height:32px;z-index:2147482647;color:#fff';
+  setTimeout(() => document.documentElement.appendChild(x), 600);
+}, 800);
+</script></body>

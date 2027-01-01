@@ -4,3 +4,7 @@ _metadata/
 *.zip
 .DS_Store
 node_modules/
+
+# test profiles and downloads
+test/.tmp/
+__pycache__/

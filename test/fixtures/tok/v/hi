@@ -1,0 +1,14 @@
+#EXTM3U
+#EXT-X-TARGETDURATION:6
+#EXT-X-MEDIA-SEQUENCE:1
+#EXTINF:5.0,
+/tok/seg/hi0.ts
+#EXTINF:5.0,
+/tok/seg/hi1.ts
+#EXTINF:5.0,
+/tok/seg/hi2.ts
+#EXTINF:5.0,
+/tok/seg/hi3.ts
+#EXTINF:5.0,
+/tok/seg/hi4.ts
+#EXT-X-ENDLIST

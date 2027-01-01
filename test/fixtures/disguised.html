@@ -1,0 +1,4 @@
+<!doctype html><title>Disguised - Site</title><body><h1>p</h1><script>
+const get = (u) => new Promise((r) => { const x = new XMLHttpRequest(); x.open('GET', u); x.onload = () => r(x.responseText); x.send(); });
+(async () => { await get('/plp/master'); await get('/plp/v/hi'); window.loaded = true; })();
+</script></body>

@@ -1,0 +1,13 @@
+<!doctype html><body><script>
+addEventListener('load', () => {
+  const d = document.createElement('div');
+  d.id = 'decoy';
+  d.style.cssText = 'position:fixed;inset:0;z-index:2147483600';
+  document.body.appendChild(d);
+  let n = 0;
+  const t = setInterval(() => {
+    const hit = d.hasAttribute('data-gb');
+    if (hit || ++n > 40) { clearInterval(t); parent.postMessage({ gbChild: location.search, hit }, '*'); }
+  }, 100);
+});
+</script></body>

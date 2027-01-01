@@ -1,0 +1,3 @@
+<!doctype html><title>My Movie - Site</title><body><h1>player</h1><script>
+(async()=>{const m=await (await fetch('/hls/master.m3u8')).text();await fetch('/hls/hi.m3u8');window.loaded=true})();
+</script></body>

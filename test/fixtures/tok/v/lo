@@ -1,0 +1,14 @@
+#EXTM3U
+#EXT-X-TARGETDURATION:6
+#EXT-X-MEDIA-SEQUENCE:1
+#EXTINF:5.0,
+/staticp/tlo0.jpg
+#EXTINF:5.0,
+/staticp/tlo1.jpg
+#EXTINF:5.0,
+/staticp/tlo2.jpg
+#EXTINF:5.0,
+/staticp/tlo3.jpg
+#EXTINF:5.0,
+/staticp/tlo4.jpg
+#EXT-X-ENDLIST

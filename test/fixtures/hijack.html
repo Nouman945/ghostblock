@@ -1,0 +1,13 @@
+<!doctype html><title>Hijack</title><body>
+<button id="play" style="position:absolute;top:200px;left:200px;width:200px;height:80px" onclick="window.played=(window.played||0)+1">Play</button>
+<a id="cover" href="http://ads.test:8931/blank.html?cover" target="_blank" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:99999;opacity:0.01;display:block">&nbsp;</a>
+<script>
+const AD = 'http://ads.test:8931/blank.html';
+document.addEventListener('click', () => {
+  window.open(AD + '?open');
+  const f = document.createElement('form'); f.action = AD + '?form'; f.target = '_blank'; f.style.display = 'none';
+  document.body.appendChild(f); f.submit(); f.remove();
+  const a = document.createElement('a'); a.href = AD + '?aclick'; a.target = '_blank'; a.click();
+  const i = document.createElement('iframe'); document.body.appendChild(i); i.contentWindow.open(AD + '?realm'); i.remove();
+}, true);
+</script></body>

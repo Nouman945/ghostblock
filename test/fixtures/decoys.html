@@ -1,0 +1,23 @@
+<!doctype html><title>Decoys</title>
+<style>
+.Modal-Box{position:fixed;top:0;left:0;width:100%;height:100%;visibility:hidden;opacity:0}
+.TPostBg{position:absolute;top:0;left:0;width:100%;height:500px;z-index:-1}
+.wrap{position:absolute;top:80px;left:20px;width:640px;height:360px}
+.late.on{position:fixed;inset:0;z-index:2147483646}
+.nested{position:fixed;inset:0;z-index:2147483650}
+</style>
+<body>
+<img class="TPostBg" id="bg" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+<div class="wrap" id="wrap"><iframe id="player" src="http://cdn1.test:8931/blank.html" width="640" height="360"></iframe></div>
+<div class="Modal-Box" id="modal"><iframe id="trailer" src="http://cdn2.test:8931/blank.html" width="800" height="450"></iframe></div>
+<div id="maxz" style="position:fixed;inset:0;z-index:2147483650;pointer-events:none"></div>
+<iframe id="px" width="1" height="1" src="http://ads.test:8931/blank.html"></iframe>
+<iframe id="off" style="position:absolute;left:-5000px" width="300" height="250" src="http://ads.test:8931/blank.html?2"></iframe>
+<a id="alink" href="http://ads.test:8931/blank.html" target="_blank" style="position:fixed;inset:0;z-index:5"></a>
+<div id="late" class="late"></div>
+<div id="static"><p>content</p><button id="btn" style="position:absolute;top:460px;left:40px;width:200px;height:60px" onclick="window.clicked=(window.clicked||0)+1">Play</button><div id="nested"></div></div>
+<script>
+setTimeout(() => document.getElementById('late').classList.add('on'), 1500);
+window.arm = () => document.getElementById('nested').classList.add('nested');
+</script>
+</body>
