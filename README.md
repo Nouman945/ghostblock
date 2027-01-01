@@ -14,6 +14,11 @@
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-4c8bf5">
   <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-97ca00">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-success">
+  <a href="https://github.com/Nouman945/ghostblock/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/Nouman945/ghostblock/actions/workflows/test.yml/badge.svg"></a>
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" width="760" alt="The same click on a player page: an ad tab opens without Ghostblock, the video plays with it">
 </p>
 
 ---
@@ -39,13 +44,16 @@ And one thing it saves rather than blocks: the video. See [Downloading](#downloa
 
 No web store listing yet, so load it unpacked:
 
+1. Download the zip from the [latest release](https://github.com/Nouman945/ghostblock/releases/latest) and unzip it
+2. Open `chrome://extensions`
+3. Turn on **Developer mode** (top right)
+4. Click **Load unpacked** and pick the unzipped folder
+
+Or clone the repo and pick the cloned folder:
+
 ```bash
 git clone https://github.com/Nouman945/ghostblock.git
 ```
-
-1. Open `chrome://extensions`
-2. Turn on **Developer mode** (top right)
-3. Click **Load unpacked** and pick the cloned folder
 
 Chrome 111+. No build step, no dependencies.
 
@@ -132,6 +140,19 @@ And one about the extension itself:
 ## Research
 
 [`docs/research.md`](docs/research.md) has the full teardown of the ad SDKs on two streaming sites: the popunder mechanism, the five ways the ads re-inject themselves, the anti-analysis tricks, and the false positives that cost a working trailer modal. That's where the rules above come from.
+
+## Tests
+
+`test/run.py` loads the extension in headless Chromium and runs 54 checks against local fixture pages: popup and redirect blocking, the overlay classifier, always-on frames and stream downloads. It runs on every push.
+
+```bash
+pip install -r test/requirements.txt
+playwright install chromium
+python3 test/run.py            # everything
+python3 test/run.py hls token  # only these groups
+```
+
+Set `CHROME_PATH` to test against another Chromium. `test/demo.py` records the GIF at the top of this page.
 
 ## Contributing
 

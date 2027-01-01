@@ -1,0 +1,49 @@
+<!doctype html>
+<title>Sample Movie - NightStream</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #0d0f14; color: #e8eaf0; font: 15px system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 28px; padding: 14px 32px; background: #151821; }
+  header b { font-size: 20px; color: #ff4d6d; }
+  header span { color: #8b90a0; }
+  main { width: 760px; margin: 22px auto; }
+  #player { position: relative; height: 380px; border-radius: 10px; overflow: hidden;
+            background: linear-gradient(135deg, #23395d, #1b1f3a 55%, #3a1c4a); }
+  #play { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px 0 0 -46px;
+          border: 0; border-radius: 50%; background: #ff4d6d; color: #fff; font-size: 38px; cursor: pointer; }
+  #state { position: absolute; left: 18px; bottom: 26px; font-weight: 600; display: none; }
+  #bars { position: absolute; left: 50%; top: 50%; width: 140px; height: 110px; margin: -55px 0 0 -70px;
+          display: none; align-items: flex-end; justify-content: space-between; }
+  #bars i { width: 18px; border-radius: 4px; background: #ff4d6d; animation: bounce .9s ease-in-out infinite alternate; }
+  #bars i:nth-child(2) { animation-delay: -.3s; } #bars i:nth-child(3) { animation-delay: -.6s; }
+  #bars i:nth-child(4) { animation-delay: -.15s; } #bars i:nth-child(5) { animation-delay: -.45s; }
+  @keyframes bounce { from { height: 18px; } to { height: 110px; } }
+  #bar { position: absolute; left: 0; bottom: 0; height: 6px; width: 0; background: #ff4d6d; }
+  #player.on #play { display: none; }
+  #player.on #state { display: block; }
+  #player.on #bars { display: flex; }
+  #player.on #bar { width: 100%; transition: width 14s linear; }
+  h1 { font-size: 21px; margin: 16px 0 4px; }
+  p { margin: 0; color: #8b90a0; }
+</style>
+<header><b>&#9654; NightStream</b><span>Movies</span><span>Series</span><span>Trending</span></header>
+<main>
+  <div id="player">
+    <button id="play">&#9654;</button>
+    <div id="bars"><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="state">&#9654; Playing 0:00</div>
+    <div id="bar"></div>
+  </div>
+  <h1>Sample Movie</h1>
+  <p>2026 &middot; 1h 48m &middot; HD</p>
+</main>
+<!-- the ad layer: nothing to see, but it sits on top of the whole page -->
+<div id="catcher" style="position:fixed;inset:0;z-index:2147483647"></div>
+<script>
+  const AD = 'http://win-big-prizes.test:8931/ad.html';
+  document.addEventListener('click', () => window.open(AD), true);
+  document.getElementById('play').addEventListener('click', () => {
+    document.getElementById('player').classList.add('on');
+    let s = 0;
+    setInterval(() => { document.getElementById('state').textContent = '\u25B6 Playing 0:' + String(++s).padStart(2, '0'); }, 1000);
+  });
+</script>

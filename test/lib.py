@@ -95,16 +95,19 @@ def start_server():
 class Browser:
     """Chromium with the extension loaded, driven through the popup page opened as a tab."""
 
-    async def start(self, p, headless=True, args=()):
-        # snap Chromium cannot read /tmp or ~/.cache, so the profile and downloads live in the repo
-        base = os.path.join(ROOT, 'test', '.tmp')
-        os.makedirs(base, exist_ok=True)
-        self.tmp = tempfile.mkdtemp(dir=base)
-        self.downloads = os.path.join(self.tmp, 'downloads')
-        os.makedirs(self.downloads)
+    tmp = None
+
+    async def start(self, p, headless=True, args=(), **extra):
+        if not self.tmp:
+            # snap Chromium cannot read /tmp or ~/.cache, so the profile and downloads live in the repo
+            base = os.path.join(ROOT, 'test', '.tmp')
+            os.makedirs(base, exist_ok=True)
+            self.tmp = tempfile.mkdtemp(dir=base)
+            self.downloads = os.path.join(self.tmp, 'downloads')
+            os.makedirs(self.downloads)
         opts = dict(headless=False, downloads_path=self.downloads, args=[
             f'--disable-extensions-except={ROOT}', f'--load-extension={ROOT}',
-            '--no-first-run', f'--host-resolver-rules={HOSTS}', *args])
+            '--no-first-run', f'--host-resolver-rules={HOSTS}', *args], **extra)
         if headless:
             opts['args'].insert(0, '--headless=new')
         if os.environ.get('CHROME_PATH'):
